@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -11,7 +12,6 @@ h1{color:#b58cff;font-size:34px}
 p{color:#bbb;line-height:1.5}
 input{box-sizing:border-box;width:100%;padding:14px;margin:8px 0 16px;background:#24242c;border:1px solid #555;border-radius:9px;color:white;font-size:16px}
 button{width:100%;padding:15px;margin:8px 0;background:#8b5cf6;border:0;border-radius:9px;color:white;font-weight:bold;font-size:16px}
-button:disabled{opacity:.5}
 #status{margin-top:18px;color:#bda6ff;white-space:pre-wrap}
 </style>
 </head>
@@ -39,7 +39,6 @@ button:disabled{opacity:.5}
 <script>
 const redirectUri = "https://mateussasa.github.io/after-dark-ai/";
 const scopes = "playlist-modify-private playlist-modify-public";
-
 const statusBox = document.getElementById("status");
 const say = message => statusBox.textContent = message;
 
@@ -81,8 +80,9 @@ async function exchangeCode(){
 
  const returnedState = params.get("state");
  const savedState = sessionStorage.getItem("spotify_state");
+
  if(!savedState || returnedState !== savedState){
-  say("Não foi possível validar a autorização. Tente conectar novamente.");
+  say("Não foi possível validar a autorização. Conecte novamente.");
   return;
  }
 
@@ -102,10 +102,13 @@ async function exchangeCode(){
   });
   const data = await response.json();
   if(!response.ok)throw new Error(data.error_description || data.error || "Falha na autenticação");
+
   sessionStorage.setItem("spotify_access_token",data.access_token);
   history.replaceState({},document.title,redirectUri);
   say("Spotify conectado! Agora você pode criar sua playlist.");
- }catch(error){say("Erro ao conectar: "+error.message);}
+ }catch(error){
+  say("Erro ao conectar: "+error.message);
+ }
 }
 
 async function createPlaylist(){
@@ -114,22 +117,30 @@ async function createPlaylist(){
 
  const name = document.getElementById("playlist").value.trim();
  const query = document.getElementById("query").value.trim();
+
  if(!name || !query){say("Preencha o nome e o estilo musical.");return;}
 
  try{
   say("Buscando músicas no Spotify...");
+
   const search = await fetch(
    "https://api.spotify.com/v1/search?"+new URLSearchParams({
-    q:query,type:"track",limit:"30",market:"BR"
+    q:query,
+    type:"track",
+    limit:"10",
+    market:"BR"
    }),
    {headers:{Authorization:"Bearer "+token}}
   );
+
   const results = await search.json();
   if(!search.ok)throw new Error(results.error?.message || "Erro na busca");
+
   const tracks = results.tracks.items;
   if(!tracks.length)throw new Error("Nenhuma música encontrada. Tente outra busca.");
 
   say("Criando playlist com "+tracks.length+" músicas...");
+
   const playlistResponse = await fetch("https://api.spotify.com/v1/me/playlists",{
    method:"POST",
    headers:{
@@ -142,10 +153,12 @@ async function createPlaylist(){
     public:false
    })
   });
+
   const playlistData = await playlistResponse.json();
   if(!playlistResponse.ok)throw new Error(playlistData.error?.message || "Erro ao criar playlist");
 
   const uris = tracks.map(track=>track.uri);
+
   const addResponse = await fetch(
    "https://api.spotify.com/v1/playlists/"+playlistData.id+"/items",
    {
@@ -157,14 +170,24 @@ async function createPlaylist(){
     body:JSON.stringify({uris:uris})
    }
   );
-  const addData = await addResponse.json();
-  if(!addResponse.ok)throw new Error(addData.error?.message || "Playlist criada, mas houve erro ao adicionar músicas");
 
-  say("Playlist criada com sucesso!\n"+playlistData.name+"\n"+tracks.length+" músicas adicionadas.\n\nAbra no Spotify:\n"+playlistData.external_urls.spotify);
- }catch(error){say("Ocorreu um erro: "+error.message);}
+  const addData = await addResponse.json();
+  if(!addResponse.ok)throw new Error(addData.error?.message || "Erro ao adicionar músicas");
+
+  say("Playlist criada com sucesso!\n"+
+      playlistData.name+"\n"+
+      tracks.length+" músicas adicionadas.\n\n"+
+      "Abra no Spotify:\n"+
+      playlistData.external_urls.spotify);
+
+ }catch(error){
+  say("Ocorreu um erro: "+error.message);
+ }
 }
 
-document.getElementById("client").value = localStorage.getItem("spotify_client_id") || "";
+document.getElementById("client").value =
+ localStorage.getItem("spotify_client_id") || "";
+
 exchangeCode();
 </script>
 </body>
